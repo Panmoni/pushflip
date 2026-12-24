@@ -33,7 +33,7 @@
 # npm; we do the same.
 
 # --- build stage ---------------------------------------------------
-FROM node:20-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 
 # Copy workspace package.json files first so this layer caches across
@@ -129,7 +129,7 @@ RUN npm run build --workspace=@pushflip/app
 # Serves the built dist/ on port 5175. Matches the yapbay-vite pattern
 # on tucker (5174). Both nginx + this container use Network=host so
 # nginx reaches us at 127.0.0.1:5175 on the loopback.
-FROM node:20-alpine AS serve
+FROM node:26-alpine AS serve
 RUN npm install -g serve@14
 WORKDIR /app
 COPY --from=build /app/app/dist ./dist

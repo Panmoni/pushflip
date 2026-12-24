@@ -1,0 +1,93 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    assignees:
+      - georgedonnelly
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security-minor-and-patch:
+        applies-to: security-updates
+        update-types: [minor, patch]
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    assignees:
+      - georgedonnelly
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security-minor-and-patch:
+        applies-to: security-updates
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /app
+    schedule:
+      interval: weekly
+    assignees:
+      - georgedonnelly
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security-minor-and-patch:
+        applies-to: security-updates
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /dealer
+    schedule:
+      interval: weekly
+    assignees:
+      - georgedonnelly
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security-minor-and-patch:
+        applies-to: security-updates
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /faucet
+    schedule:
+      interval: weekly
+    assignees:
+      - georgedonnelly
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security-minor-and-patch:
+        applies-to: security-updates
+        update-types: [minor, patch]
+  - package-ecosystem: pip
+    directory: /wiki
+    schedule:
+      interval: weekly
+    assignees:
+      - georgedonnelly
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security-minor-and-patch:
+        applies-to: security-updates
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    assignees:
+      - georgedonnelly
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security-minor-and-patch:
+        applies-to: security-updates
+        update-types: [minor, patch]

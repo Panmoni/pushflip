@@ -22,14 +22,14 @@
   "dependencies": {
     "@hono/node-server": "~2.1.13",
     "@pushflip/client": "workspace:*",
-    "@solana-program/token": "^0.13.0",
+    "@solana-program/token": "^0.19.0",
     "@solana/kit": "^6.8.0",
     "better-sqlite3": "^11.7.0",
     "dotenv": "^17.0.0",
     "hono": "^4.13.26"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.4.11",
+    "@biomejs/biome": "^2.6.11",
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^24.12.2",
     "tsx": "^4.19.0",

@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # hooks.py uses git rev-parse --short HEAD; needs at least one
           # commit's worth of history. fetch-depth: 0 is generous but cheap.

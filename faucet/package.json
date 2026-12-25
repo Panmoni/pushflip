@@ -20,13 +20,13 @@
     "lint:fix": "biome check --fix src/"
   },
   "dependencies": {
-    "@hono/node-server": "^1.19.0",
+    "@hono/node-server": "~2.1.13",
     "@pushflip/client": "workspace:*",
     "@solana-program/token": "^0.13.0",
     "@solana/kit": "^6.8.0",
     "better-sqlite3": "^11.7.0",
     "dotenv": "^17.0.0",
-    "hono": "^4.10.0"
+    "hono": "^4.13.26"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.11",

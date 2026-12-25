@@ -16,5 +16,27 @@
     "dealer",
     "house-ai",
     "zk-circuits"
-  ]
+  ],
+  "pnpm": {
+    "overrides": {
+      "@solana/web3.js>jayson": "^5.1.0",
+      "@ethersproject/providers>ws": "^8.23.0",
+      "jsonpath>underscore": "^1.13.8",
+      "ultracite>glob": "^14.0.6"
+    }
+  },
+  "overrides": {
+    "@solana/web3.js": {
+      "jayson": "^5.1.0"
+    },
+    "@ethersproject/providers": {
+      "ws": "^8.23.0"
+    },
+    "jsonpath": {
+      "underscore": "^1.13.8"
+    },
+    "ultracite": {
+      "glob": "^14.0.6"
+    }
+  }
 }

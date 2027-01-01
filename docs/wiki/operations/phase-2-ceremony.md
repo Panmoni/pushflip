@@ -112,7 +112,7 @@ Putting the new key into use is a separate step: the dealer needs the new provin
 
 ### Rehearse
 
-This runs the whole ceremony on one computer with three local contributors. It takes about 15 minutes and 2 GB of disk space, and its key is not safe to use.
+This runs the whole ceremony on one computer with three local contributors. It takes about 20 minutes and 2 GB of disk space, and its key is not safe to use.
 
 ```bash
 ./scripts/rehearse_ceremony.sh

@@ -41,10 +41,10 @@ Run every command on this page from `zk-circuits/`. The commands keep their file
     node scripts/ceremony.mjs contribute --name "Your Name"
     ```
 
-    It asks for some random typing. That is optional: your computer's random numbers are always used too.
+    It first checks the key you received, and stops if a bad point in it could expose your secret. Then it asks for some random typing. That is optional: your computer's random numbers are always used too.
 
 3. Send the coordinator the new `transcript.json` and the new key, whose number is one higher.
-4. Publish the hash the command printed somewhere people know is yours, such as your social media account or a signed message. The transcript is a plain file, so this is how others know that the contribution under your name is yours.
+4. Publish the hash the command printed somewhere people know is yours, such as your social media account or a signed message. The transcript is a plain file, so this is how others know that the contribution under your name is yours. When the ceremony is over, check that your hash is in the final transcript.
 
 Your secret exists only in memory while the command runs, and it is never printed or saved. For extra safety, use a computer that you can restart or wipe afterwards.
 
@@ -70,6 +70,8 @@ Anyone can do this. It trusts neither the coordinator nor the contributors.
     - **The timing** was fair. The transcript that names the source, and the one that lists the last contribution, were both published before the value came out.
     - **The hashes** match the ones that the contributors published.
     - **At least one contributor** is someone you trust to have used a secret and lost it. No check can prove that from the files.
+
+Trust what the command prints, not other text in `transcript.json`. The dates, the file hashes of the earlier keys and any extra fields are only the coordinator's notes, and the check of a finished ceremony does not cover them.
 
 The command fails if any of these is true:
 
@@ -112,7 +114,7 @@ Putting the new key into use is a separate step: the dealer needs the new provin
 
 ### Rehearse
 
-This runs the whole ceremony on one computer with three local contributors. It takes about 20 minutes and 2 GB of disk space, and its key is not safe to use.
+This runs the whole ceremony on one computer with three local contributors. It takes up to 20 minutes and 3 GB of disk space, and its key is not safe to use.
 
 ```bash
 ./scripts/rehearse_ceremony.sh

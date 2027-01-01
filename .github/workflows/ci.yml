@@ -132,6 +132,9 @@ jobs:
       - name: Test (app)
         run: pnpm --filter @pushflip/app test
 
+      - name: Test (zk-circuits)
+        run: pnpm --filter @pushflip/zk-circuits test
+
       - name: Build (app — proves Vite production bundle compiles)
         env:
           # Match the deploy-script defaults so the build doesn't fail

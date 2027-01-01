@@ -7,7 +7,7 @@
  *   contribute --name "<name>"      add one contribution
  *   accept --from <folder>          coordinator: check a returned contribution and add it
  *   finalize --beacon <64 hex>      apply the public random value, write the final keys
- *   verify [--partial]              check everything; --partial accepts an unfinished ceremony
+ *   verify [--partial]              check the result; --partial accepts an unfinished ceremony
  *
  * Every command but phase1 takes --dir (default: build/ceremony).
  * Instructions: docs/wiki/operations/phase-2-ceremony.md
@@ -21,12 +21,13 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 
 const BUILD_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../build");
@@ -185,6 +186,92 @@ export function checkOneAdded(ours, returned) {
   }
 }
 
+/** The sections of a snarkjs key. A repeated one is refused, as it could hide the one in use. */
+function keySections(key) {
+  if (key.length < 12 || key.toString("latin1", 0, 4) !== "zkey") {
+    throw new Error("it is not a snarkjs key");
+  }
+  const sections = new Map();
+  let offset = 12;
+  for (let left = key.readUInt32LE(8); left > 0; left--) {
+    const id = key.readUInt32LE(offset);
+    const begin = offset + 12;
+    const end = begin + Number(key.readBigUInt64LE(offset + 4));
+    if (end > key.length || sections.has(id)) {
+      throw new Error(`section ${id} is cut off or repeated`);
+    }
+    sections.set(id, key.subarray(begin, end));
+    offset = end;
+  }
+  return sections;
+}
+
+/** A 32-byte number as snarkjs stores it, lowest byte first. */
+function littleEndian(value) {
+  return Buffer.from(value.toString(16).padStart(64, "0"), "hex").reverse();
+}
+
+/**
+ * Check every point in a received key that `contribute` multiplies by the secret.
+ * snarkjs does not. A point that is off the curve, or in a small subgroup, would
+ * let whoever made the key work out the secret from the result.
+ */
+export function checkKeyPoints(key, curve) {
+  const need = (ok, problem) => {
+    if (!ok) {
+      throw new Error(`The key is not safe to contribute to: ${problem}`);
+    }
+  };
+  const { G1, G2 } = curve;
+  const sections = keySections(key);
+
+  // Header: size and value of q, size and value of r, three counts, then alpha1,
+  // beta1, beta2, gamma2, delta1 and delta2. G1 points take 64 bytes, G2 points 128.
+  const header = sections.get(2);
+  need(
+    header?.length === 660 &&
+      header.readUInt32LE(0) === 32 &&
+      header.subarray(4, 36).equals(littleEndian(curve.q)) &&
+      header.readUInt32LE(36) === 32 &&
+      header.subarray(40, 72).equals(littleEndian(curve.r)),
+    "its header does not fit this curve"
+  );
+
+  // A coordinate of q or more is not a proper field element, so the curve check cannot be trusted with it.
+  const q = BigInt(curve.q);
+  const isReduced = (point) => {
+    for (let i = 0; i < point.length; i += 32) {
+      let value = 0n;
+      for (let word = 24; word >= 0; word -= 8) {
+        value = (value << 64n) | point.readBigUInt64LE(i + word);
+      }
+      if (value >= q) {
+        return false;
+      }
+    }
+    return true;
+  };
+  const isOnCurve = (group, point) => isReduced(point) && group.isValid(point);
+
+  const delta1 = header.subarray(468, 532);
+  need(!G1.isZero(delta1) && isOnCurve(G1, delta1), "delta 1 is not a valid point");
+  const delta2 = header.subarray(532, 660);
+  need(
+    !G2.isZero(delta2) && isOnCurve(G2, delta2) && G2.isZero(G2.timesScalar(delta2, curve.r)),
+    "delta 2 is not a valid point"
+  );
+  for (const [id, name] of [
+    [8, "L"],
+    [9, "H"],
+  ]) {
+    const points = sections.get(id);
+    need(points?.length > 0 && points.length % 64 === 0, `its ${name} section is missing or has the wrong size`);
+    for (let i = 0; i < points.length; i += 64) {
+      need(isOnCurve(G1, points.subarray(i, i + 64)), `point ${i / 64} of its ${name} section is not on the curve`);
+    }
+  }
+}
+
 function transcriptPath(dir) {
   return join(dir, "transcript.json");
 }
@@ -282,6 +369,9 @@ async function contribute(dir, name) {
   requireOpen(transcript);
   const previous = await latestKey(dir, transcript);
   const index = transcript.contributions.length + 1;
+  const { curves, zKey } = await loadSnarkjs();
+  console.log("Checking the key you received");
+  checkKeyPoints(readFileSync(previous), await curves.getCurveFromName("bn128", { singleThread: true }));
 
   // The system's random bytes are enough on their own; typed text only adds to them.
   let entropy = randomBytes(64).toString("hex");
@@ -293,7 +383,6 @@ async function contribute(dir, name) {
     prompt.close();
   }
 
-  const { zKey } = await loadSnarkjs();
   const hash = await zKey.contribute(previous, keyPath(dir, index), name, entropy);
   const entry = {
     index,
@@ -441,7 +530,8 @@ async function main() {
   await command();
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Compare real paths: a symlink would otherwise skip main() and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // snarkjs leaves worker threads running, so exit explicitly.
   main().then(
     () => process.exit(0),

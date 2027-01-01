@@ -18,14 +18,17 @@ The live devnet key does not come from a ceremony. See [FAQ Q15](../reference/fa
 
 ## Set up
 
-You need Git, [Node.js](https://nodejs.org/) 22 or later, [pnpm](https://pnpm.io/), `curl`, and about 2 GB of free disk space.
+You need Git, [Node.js](https://nodejs.org/) 22 or later, `curl`, and about 2 GB of free disk space.
 
 ```bash
 git clone https://github.com/Panmoni/pushflip.git
 cd pushflip
-pnpm install --frozen-lockfile
+npx pnpm@10.28.0 install --frozen-lockfile
 cd zk-circuits
+mkdir -p build/ceremony
 ```
+
+Keep the pnpm version as written: newer ones refuse this repo's lockfile.
 
 Run every command on this page from `zk-circuits/`. The commands keep their files in `build/ceremony/`. Use `--dir <folder>` for another place.
 
@@ -52,7 +55,6 @@ Anyone can do this. It trusts neither the coordinator nor the contributors.
 1. Install [circom 2.2.2](https://github.com/iden3/circom/releases/tag/v2.2.2) and compile the circuit yourself. Another version can build a different circuit file, and the check then fails.
 
     ```bash
-    mkdir -p build
     circom circuits/shuffle_verify.circom --r1cs --wasm --sym -o build
     ```
 
@@ -63,16 +65,18 @@ Anyone can do this. It trusts neither the coordinator nor the contributors.
     node scripts/ceremony.mjs verify
     ```
 
-4. It ends with `VERIFIED` and the number of contributions. Then check by eye what the command cannot know:
+4. It ends with `VERIFIED` and the number of contributions. Then check what the command cannot know:
     - **The beacon** is the value that the named public source gave.
+    - **The timing** was fair. The transcript that names the source, and the one that lists the last contribution, were both published before the value came out.
     - **The hashes** match the ones that the contributors published.
+    - **At least one contributor** is someone you trust to have used a secret and lost it. No check can prove that from the files.
 
 The command fails if any of these is true:
 
 - The phase 1 file does not have the hash pinned in the script.
 - The key was made from another circuit or another phase 1 file.
-- A contribution is missing, changed, out of order, or made from a public value instead of a secret.
-- There are no contributions, or there is no final beacon.
+- A contribution is missing, changed, out of order or hidden, or is marked as a beacon.
+- There are no contributions, or the last step is not the final beacon.
 - The verification key does not belong to the final key.
 
 ## Coordinate
@@ -86,13 +90,13 @@ The command fails if any of these is true:
     ```
 
 4. Send `transcript.json` and the newest key to one contributor at a time. Two people cannot contribute to the same key.
-5. Put the files that come back in `build/ceremony/` and check them before the next person starts:
+5. Put the two files that come back in a new folder, then check and add them before the next person starts:
 
     ```bash
-    node scripts/ceremony.mjs verify --partial
+    node scripts/ceremony.mjs accept --from <folder>
     ```
 
-    If this fails, go back to the previous `transcript.json`, so keep a copy of each one.
+    This refuses a transcript that changes anything you sent out, or that adds more than one contribution. If it fails, `build/ceremony/` is unchanged, so you can send the same files to someone else.
 
 6. After the last contribution, publish `transcript.json` again **before** the chosen value comes out. Otherwise nobody can tell whether the last contributor already knew it.
 7. When the value is out, apply it and check the result:
@@ -108,7 +112,7 @@ Putting the new key into use is a separate step: the dealer needs the new provin
 
 ### Rehearse
 
-This runs the whole ceremony on one computer with three local contributors. It takes a few minutes, and its key is not safe to use.
+This runs the whole ceremony on one computer with three local contributors. It takes about 15 minutes and 2 GB of disk space, and its key is not safe to use.
 
 ```bash
 ./scripts/rehearse_ceremony.sh
@@ -120,9 +124,11 @@ It stops if `build/rehearsal/` already holds a ceremony. Pass another folder nam
 
 Phase 1 is the part that every circuit can share, so this project uses a published one: [Perpetual Powers of Tau](https://github.com/privacy-scaling-explorations/perpetualpowersoftau), the 2^19 file after contribution 80 and its public beacon (`ppot_0080_19.ptau`).
 
-That project does not publish a hash for this file. The hash in `scripts/ceremony.mjs` was computed from a copy that passed snarkjs's full check. To repeat that check yourself, which takes more than an hour:
+That project does not publish a hash for this file. The hash in `scripts/ceremony.mjs` was computed from a copy that passed snarkjs's full check. To repeat that check yourself, which can take hours:
 
 ```bash
 node scripts/ceremony.mjs phase1
 node_modules/.bin/snarkjs powersoftau verify build/ppot_0080_19.ptau
 ```
+
+It must end with `Powers of Tau Ok!`. That alone shows only that the file is sound, not where it came from. So also compare the beacon it prints with the one in the [project's README](https://github.com/privacy-scaling-explorations/perpetualpowersoftau#prepared-phase-2-files): the `randao_reveal` value from Ethereum slot 7,325,000, with 31 iterations.

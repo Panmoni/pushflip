@@ -3,25 +3,22 @@ set -euo pipefail
 
 # Trusted setup for the shuffle_verify circuit
 # This uses a test-only ceremony. Production requires a real MPC ceremony.
+# The tools for the real one: scripts/ceremony.mjs, docs/wiki/operations/phase-2-ceremony.md
+
+cd "$(dirname "$0")/.."
+export PATH="$PWD/node_modules/.bin:$PATH"
 
 BUILD_DIR="build"
 CIRCUIT="shuffle_verify"
-PTAU_SIZE=19  # 2^19 = 524288 constraints (circuit has ~277K)
+PTAU="$BUILD_DIR/ppot_0080_19.ptau"  # 2^19 = 524288 constraints (circuit has ~362K)
 
-echo "=== Phase 1: Powers of Tau ==="
-if [ ! -f "$BUILD_DIR/pot${PTAU_SIZE}_0001.ptau" ]; then
-    snarkjs powersoftau new bn128 $PTAU_SIZE "$BUILD_DIR/pot${PTAU_SIZE}_0000.ptau" -v
-    snarkjs powersoftau contribute "$BUILD_DIR/pot${PTAU_SIZE}_0000.ptau" "$BUILD_DIR/pot${PTAU_SIZE}_0001.ptau" \
-        --name="test contribution" -v -e="random entropy for test"
-    snarkjs powersoftau prepare phase2 "$BUILD_DIR/pot${PTAU_SIZE}_0001.ptau" "$BUILD_DIR/pot${PTAU_SIZE}_final.ptau" -v
-    echo "Powers of Tau complete"
-else
-    echo "Powers of Tau already exists, skipping"
-fi
+echo "=== Phase 1: published Powers of Tau ==="
+# Downloads the file if it is missing, and stops if its hash is wrong.
+node scripts/ceremony.mjs phase1
 
 echo ""
-echo "=== Phase 2: Circuit-specific setup ==="
-snarkjs groth16 setup "$BUILD_DIR/${CIRCUIT}.r1cs" "$BUILD_DIR/pot${PTAU_SIZE}_final.ptau" "$BUILD_DIR/${CIRCUIT}_0000.zkey"
+echo "=== Phase 2: Circuit-specific setup (test only) ==="
+snarkjs groth16 setup "$BUILD_DIR/${CIRCUIT}.r1cs" "$PTAU" "$BUILD_DIR/${CIRCUIT}_0000.zkey"
 snarkjs zkey contribute "$BUILD_DIR/${CIRCUIT}_0000.zkey" "$BUILD_DIR/${CIRCUIT}_final.zkey" \
     --name="test contribution" -v -e="more random entropy"
 snarkjs zkey export verificationkey "$BUILD_DIR/${CIRCUIT}_final.zkey" "$BUILD_DIR/verification_key.json"

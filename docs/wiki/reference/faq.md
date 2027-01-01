@@ -696,18 +696,17 @@ opens with a comment that reads, verbatim:
 
 > This uses a test-only ceremony. Production requires a real MPC ceremony.
 
-The script runs `snarkjs powersoftau new bn128 19` to create a
-2¹⁹-constraint Powers of Tau (the circuit at
+The live devnet key was made by an older version of that script. It
+created its own 2¹⁹-constraint Powers of Tau (the circuit at
 [shuffle_verify.circom](https://github.com/Panmoni/pushflip/blob/main/zk-circuits/circuits/shuffle_verify.circom)
-sits at ~277K constraints; 2¹⁹ = 524,288 gives headroom), then a
-*single* contribution with the entropy string
-`"random entropy for test"`, then phase-2 setup and a single zkey
-contribution with `"more random entropy"`. The resulting
-`shuffle_verify_final.zkey` and `verification_key.json` are committed
-to [zk-circuits/build/](https://github.com/Panmoni/pushflip/blob/main/zk-circuits/build), and the verifying key
-constants in
+has ~362K constraints; 2¹⁹ = 524,288 gives headroom) with a *single*
+contribution, then made the phase-2 key with a single contribution too.
+The script now takes phase 1 from a published file, Perpetual Powers of
+Tau (`ppot_0080_19.ptau`), and stops if the file's hash is wrong. Its
+phase 2 is still test-only. The outputs go to `zk-circuits/build/`,
+which is not in the repo, and the verifying key constants in
 [program/src/zk/verifying_key.rs](https://github.com/Panmoni/pushflip/blob/main/program/src/zk/verifying_key.rs)
-are exported from those files via
+are exported from them via
 [export_vk_rust.mjs](https://github.com/Panmoni/pushflip/blob/main/zk-circuits/scripts/export_vk_rust.mjs).
 
 What this means in practice. Whoever holds the toxic waste from the
@@ -717,14 +716,13 @@ threat is the developer themselves and the impact is zero. For a
 mainnet deployment with real value at stake, this would be a
 disqualifying flaw. The mitigation roadmap is:
 
-- **Use a public Powers of Tau.** Hermez / Perpetual Powers of Tau
-  files exist for `bn128` and can be substituted in by replacing
-  `pot19_final.ptau` with a downloaded one. The trust then collapses
-  to "did at least one of the ~80 ceremony participants destroy their
-  toxic waste?"
-- **Run a real multi-party phase-2 ceremony.** Even after step one,
-  the *circuit-specific* zkey contribution still has to be redone with
-  multiple independent contributors.
+- **Use a public Powers of Tau.** The tools now do this. Phase-1 trust
+  collapses to "did at least one of the ~80 participants destroy their
+  toxic waste?" The live key changes only when a new one is deployed.
+- **Run a real multi-party phase-2 ceremony.** The tools and
+  instructions are ready: see
+  [Phase 2 Ceremony](../operations/phase-2-ceremony.md). The ceremony
+  itself has not been run.
 - **Or migrate to a setup-free system** (Halo2, STARKs, Plonky2). This
   is a much bigger change and is not on the current roadmap.
 
@@ -789,10 +787,9 @@ A real list, in roughly the order it should be tackled.
    prior context, ideally one with Pinocchio + alt_bn128 experience.
    This is the gating item.
 2. **Real trusted-setup ceremony.** As discussed in [Q15](#q15), the
-   current zkey is a single-party test ceremony with the entropy
-   string `"random entropy for test"`. Either swap in a public Powers
-   of Tau and run a real multi-party phase-2 ceremony, or migrate the
-   proof system. No mainnet without one.
+   current zkey is a single-party test ceremony. Either run the real
+   multi-party [phase-2 ceremony](../operations/phase-2-ceremony.md),
+   or migrate the proof system. No mainnet without one.
 3. **Player-entropy mitigation for dealer trust.** Discussed in
    [Q9](#q9) and [Q10](#q10). The current single-dealer model is
    acceptable on devnet; it's not acceptable for real value at stake.

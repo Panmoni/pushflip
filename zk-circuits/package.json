@@ -2,6 +2,9 @@
   "name": "@pushflip/zk-circuits",
   "private": true,
   "version": "0.1.0",
+  "scripts": {
+    "test": "node --test"
+  },
   "dependencies": {
     "circomlib": "^2.0.5",
     "circomlibjs": "^0.1.7",

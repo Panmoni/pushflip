@@ -128,6 +128,7 @@ nav:
   - Operations:
       - Overview: operations/index.md
       - Dealer Runbook: operations/dealer-runbook.md
+      - Phase 2 Ceremony: operations/phase-2-ceremony.md
       - Hosting & RPC: operations/hosting-and-rpc.md
       - Podman rootless network traps: operations/podman-rootless-network-traps.md
       - Telegram Notifications: operations/telegram-notifications.md

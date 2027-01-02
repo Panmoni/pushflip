@@ -7,7 +7,9 @@
     "smoke-test": "tsx smoke-test.ts",
     "init-game": "tsx init-game.ts",
     "init-vault": "tsx init-vault.ts",
-    "mint-test-flip": "tsx mint-test-flip.ts"
+    "mint-test-flip": "tsx mint-test-flip.ts",
+    "analyze:cheating": "tsx analyze-cheating.ts",
+    "test": "tsx --test lib/*.test.ts"
   },
   "dependencies": {
     "@pushflip/client": "workspace:*",

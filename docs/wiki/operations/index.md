@@ -17,6 +17,16 @@ Runbooks and operational guides for deploying and running PushFlip in production
 | **[Telegram Notifications](telegram-notifications.md)** | GitHub Actions workflow for push notifications: setup, verification, security, customization |
 | **[Claude Hooks](claude-hooks.md)** | AI-assisted development safety nets: protected file guards, blocked command patterns, audit log, escape hatches |
 
+## Look for cheating
+
+Read the program's on-chain events for a date range and report suspicious patterns per wallet:
+
+```bash
+pnpm --dir scripts analyze:cheating --from 2027-01-01 --to 2027-01-31 --rpc <url>
+```
+
+It only reads the chain. Dates are UTC and inclusive. The markdown and JSON reports go to `scripts/reports/`, which git ignores because they name wallets. Use an archival RPC node, or the tool may not see who first funded a wallet. A flag is a lead to look into, not proof.
+
 ## Related
 
 - [Project History → Execution Plan](../history/index.md) for the deployment phasing and decisions log

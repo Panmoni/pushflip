@@ -11,6 +11,6 @@
     "allowImportingTsExtensions": false,
     "types": ["node"]
   },
-  "include": ["*.ts", "types/**/*.d.ts"],
+  "include": ["*.ts", "lib/**/*.ts", "types/**/*.d.ts"],
   "exclude": ["node_modules"]
 }

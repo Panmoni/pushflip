@@ -16,3 +16,6 @@ wiki/__pycache__/
 # Faucet runtime data (SQLite registry — Pre-Mainnet 5.0.10)
 faucet/data/*
 !faucet/data/.gitkeep
+
+# Cheat-pattern reports name wallets, so they stay out of the public repo
+scripts/reports/

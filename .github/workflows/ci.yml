@@ -126,6 +126,9 @@ jobs:
       - name: Test (client)
         run: pnpm --filter @pushflip/client test
 
+      - name: Test (scripts)
+        run: pnpm --filter @pushflip/scripts test
+
       - name: Test (faucet)
         run: pnpm --filter @pushflip/faucet test
 

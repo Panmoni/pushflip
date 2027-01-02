@@ -162,6 +162,24 @@ describe("scry and second chance, then a win", () => {
     }
   });
 
+  it("counts a player who leaves mid-round, then plays on and wins", () => {
+    const leave = `leave_game:player=${ALICE}|game_id=1|mid_round=true`;
+    const alice = walletIn(playRounds(10, 10, () => [leave, logged]), ALICE);
+    assert.equal(alice.secondChance.wins, 10);
+    assert.deepEqual(alice.flags, ["second-chance-then-win"]);
+  });
+
+  it("does not count a busted player who never plays on", () => {
+    const txs = playRound(1, BOB, [bust(1), logged]);
+    // Drop Alice's stay, which follows the start, the bust and the burn.
+    const alice = walletIn(
+      txs.filter((_, i) => i !== 3),
+      ALICE
+    );
+    assert.equal(alice.overall.rounds, 1);
+    assert.equal(alice.secondChance.rounds, 0);
+  });
+
   it("does not count a logged second chance without a bust", () => {
     const alice = walletIn(
       playRound(1, ALICE, [hit(ALICE, 1, false), logged]),

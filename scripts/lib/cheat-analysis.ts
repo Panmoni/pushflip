@@ -261,22 +261,22 @@ function rebuildRounds(events: readonly GameEvent[]): {
       case "hit":
       case "stay":
       case "burn_scry":
-      case "burn_second_chance":
       case "leave_game": {
         if (!current || fields.mid_round === "false") {
           break;
         }
         const player = toAddress(fields.player);
-        // Only a busted player can use a second chance, and only a second
-        // chance lets one play on. So read the use from the bust and what
-        // follows it, which still works when the burn event is missing.
-        if (current.busted.has(player) && kind !== "leave_game") {
-          current.secondChance.add(player);
-        }
-        if (kind === "burn_second_chance") {
+        current.players.add(player);
+        // A player who is out and then plays on has used a second chance.
+        // Read the use from play, not from the burn event, so that it counts
+        // in the round it affected. Leaving mid-round puts a player out too.
+        if (kind === "leave_game") {
+          current.busted.add(player);
           break;
         }
-        current.players.add(player);
+        if (current.busted.has(player)) {
+          current.secondChance.add(player);
+        }
         if (kind === "burn_scry") {
           current.scry.add(player);
         } else if (kind === "hit" && fields.bust === "true") {

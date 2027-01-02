@@ -43,7 +43,10 @@ function tx(
   };
 }
 
-/** A heads-up round: optional burns, then both players stay. */
+const hit = (player: string, round: number, bust: boolean) =>
+  `hit:player=${player}|game_id=1|round=${round}|card_type=0|value=7|suit=2|bust=${bust}`;
+
+/** A heads-up round: optional events, then both players stay. */
 function playRound(
   n: number,
   winner: string,
@@ -121,7 +124,9 @@ describe("win rate", () => {
 
 describe("scry and second chance, then a win", () => {
   const scry = (n: number) => [`burn_scry:player=${ALICE}|game_id=1|round=${n}`];
-  const second = () => [`burn_second_chance:player=${ALICE}|game_id=1`];
+  const bust = (n: number) => hit(ALICE, n, true);
+  const logged = `burn_second_chance:player=${ALICE}|game_id=1`;
+  const second = (n: number) => [bust(n), logged];
 
   it("normal: scry that wins half the time is not flagged", () => {
     const alice = walletIn(playRounds(10, 5, scry), ALICE);
@@ -146,6 +151,23 @@ describe("scry and second chance, then a win", () => {
     const alice = walletIn(playRounds(10, 10, second), ALICE);
     assert.equal(alice.scry.rounds, 0);
     assert.deepEqual(alice.flags, ["second-chance-then-win"]);
+  });
+
+  it("counts a busted player who plays on, with no burn event", () => {
+    const playsOn = (n: number) => [bust(n), hit(ALICE, n, false)];
+    for (const burns of [playsOn, (n: number) => [bust(n)]]) {
+      const alice = walletIn(playRounds(10, 10, burns), ALICE);
+      assert.equal(alice.secondChance.rounds, 10);
+      assert.deepEqual(alice.flags, ["second-chance-then-win"]);
+    }
+  });
+
+  it("does not count a logged second chance without a bust", () => {
+    const alice = walletIn(
+      playRound(1, ALICE, [hit(ALICE, 1, false), logged]),
+      ALICE
+    );
+    assert.equal(alice.secondChance.rounds, 0);
   });
 });
 
@@ -269,6 +291,17 @@ describe("joins near a deck commit", () => {
     assert.deepEqual(alice.flags, ["join-after-commit"]);
   });
 
+  it("normal: a few such joins among many are not flagged", () => {
+    const txs = [
+      ...[100, 200, 300].flatMap((t) => [commit(t), joinAt(t + 1)]),
+      ...Array.from({ length: 17 }, (_, i) => joinAt(1000 + i * 100)),
+    ];
+    const alice = walletIn(txs, ALICE);
+    assert.equal(alice.joins.justAfterCommit, 3);
+    assert.equal(alice.joins.total, 20);
+    assert.deepEqual(alice.flags, []);
+  });
+
   it("ignores a commit in another game", () => {
     const alice = walletIn([commit(100, 2), joinAt(101)], ALICE);
     assert.equal(alice.joins.justAfterCommit, 0);
@@ -316,12 +349,20 @@ describe("reading the history", () => {
     assert.equal(result.incompleteRounds, 3);
   });
 
-  it("keeps a round when a wallet without a seat logs a second chance", () => {
+  it("takes the head count from hits, stays and leaves only", () => {
     const txs = playRound(1, ALICE, [
       `burn_second_chance:player=${CAROL}|game_id=1`,
     ]);
     assert.equal(walletIn(txs, ALICE).overall.rounds, 1);
     assert.equal(walletIn(txs, CAROL).overall.rounds, 0);
+  });
+
+  it("counts a player whose only event is a bust", () => {
+    const txs = playRound(1, ALICE);
+    txs[2] = tx(hit(BOB, 1, true));
+    const bob = walletIn(txs, BOB);
+    assert.equal(bob.overall.rounds, 1);
+    assert.equal(bob.secondChance.rounds, 0);
   });
 
   it("counts a player who leaves mid-round", () => {

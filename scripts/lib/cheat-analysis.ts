@@ -24,6 +24,10 @@ export const MIN_BURN_USES = 10;
 export const MAX_CHANCE = 0.01;
 /** Joins just after a commit needed for a flag. */
 export const MIN_JOINS_AFTER_COMMIT = 3;
+/** Share of a wallet's joins that must be just after a commit for a flag. */
+export const MIN_SHARE_AFTER_COMMIT = 0.25;
+/** The markdown names this many wallets per list; the JSON names them all. */
+const MAX_LISTED = 10;
 
 // --- Types ---
 
@@ -78,6 +82,7 @@ export interface CheatReport {
 }
 
 interface Round {
+  busted: Set<string>;
   playerCount: number;
   players: Set<string>;
   round: string;
@@ -244,6 +249,7 @@ function rebuildRounds(events: readonly GameEvent[]): {
       case "start_round":
         incomplete += current ? 1 : 0;
         open.set(gameId, {
+          busted: new Set(),
           playerCount: Number(fields.player_count),
           players: new Set(),
           round: fields.round ?? "",
@@ -261,15 +267,20 @@ function rebuildRounds(events: readonly GameEvent[]): {
           break;
         }
         const player = toAddress(fields.player);
-        // A second chance does not prove a seat. A seated player who used one
-        // also has the hit that busted them, so the head count stays right.
-        if (kind === "burn_second_chance") {
+        // Only a busted player can use a second chance, and only a second
+        // chance lets one play on. So read the use from the bust and what
+        // follows it, which still works when the burn event is missing.
+        if (current.busted.has(player) && kind !== "leave_game") {
           current.secondChance.add(player);
+        }
+        if (kind === "burn_second_chance") {
           break;
         }
         current.players.add(player);
         if (kind === "burn_scry") {
           current.scry.add(player);
+        } else if (kind === "hit" && fields.bust === "true") {
+          current.busted.add(player);
         }
         break;
       }
@@ -432,7 +443,10 @@ export function analyze(
     if (playedWith.length > 0) {
       flags.push("shared-funder");
     }
-    if (joins.justAfterCommit >= MIN_JOINS_AFTER_COMMIT) {
+    if (
+      joins.justAfterCommit >= MIN_JOINS_AFTER_COMMIT &&
+      joins.justAfterCommit / joins.total >= MIN_SHARE_AFTER_COMMIT
+    ) {
       flags.push("join-after-commit");
     }
 
@@ -485,7 +499,15 @@ export function toMarkdown(
   const { wallets } = report;
   const flagged = wallets.filter((w) => w.flags.length > 0);
   const winHeader = ["Won", "Win rate", "Table average", "Chance by luck"];
-  const list = (items: string[]) => items.join("<br>") || "-";
+  const list = (items: string[]) => {
+    const extra = items.length - MAX_LISTED;
+    return (
+      [
+        ...items.slice(0, MAX_LISTED),
+        ...(extra > 0 ? [`and ${extra} more in the JSON report`] : []),
+      ].join("<br>") || "-"
+    );
+  };
 
   return `${[
     "# Cheat-pattern report",
@@ -532,7 +554,7 @@ export function toMarkdown(
       ])
     ),
     `## Joins within ${COMMIT_WINDOW_SECONDS} seconds of a deck commit`,
-    `Flagged from ${MIN_JOINS_AFTER_COMMIT} joins just after a commit. The dealer commits once enough players join, so joins just before one are normal.`,
+    `Flagged from ${MIN_JOINS_AFTER_COMMIT} joins just after a commit, when they are at least ${percent(MIN_SHARE_AFTER_COMMIT)} of the wallet's joins. The dealer commits once enough players join, so joins just before one are normal.`,
     table(
       ["Wallet", "Joins", "Just after", "Just before"],
       wallets.map(({ wallet, joins }) => [

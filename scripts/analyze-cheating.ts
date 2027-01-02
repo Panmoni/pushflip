@@ -36,7 +36,7 @@ import { fail, info, ok, retry } from "./lib/script-helpers.js";
 const REPORT_DIR = join(import.meta.dirname, "reports");
 const PAGE_SIZE = 1000;
 const CONCURRENCY = 5;
-/** Backs off for up to a minute, which outlasts a public node's rate limit. */
+/** Backs off for about 30 seconds in all, to outlast a public rate limit. */
 const RPC_ATTEMPTS = 8;
 /** Wallets with a longer history than this get an "unknown" funder. */
 const MAX_FUNDING_PAGES = 10;

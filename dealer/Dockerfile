@@ -20,7 +20,7 @@
 # keep-alive bug). pnpm replaced by npm. workspace:* rewritten to
 # file: refs at build time.
 
-FROM node:20-slim AS base
+FROM node:26-slim AS base
 WORKDIR /app
 
 # Copy workspace package.json files first (cache-friendly layer).

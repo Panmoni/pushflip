@@ -29,6 +29,6 @@ solana-address = { version = "2.0", features = ["decode"] }
 solana-account = "3.2"
 solana-program-pack = "3.0"
 solana-rent = "3.0"
-solana-system-interface = "2.0"
+solana-system-interface = "3.1"
 spl-token-interface = "2.0"
 spl-associated-token-account-interface = "2.0"

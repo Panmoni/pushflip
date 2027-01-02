@@ -9,7 +9,7 @@ build = "build.rs"
 crate-type = ["cdylib", "lib"]
 
 [dependencies]
-pinocchio = "0.10"
+pinocchio = "0.12"
 pinocchio-system = "0.5"
 pinocchio-token = "0.5"
 pinocchio-log = "0.5"

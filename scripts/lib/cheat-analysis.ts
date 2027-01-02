@@ -160,10 +160,40 @@ export function playersIn(events: readonly GameEvent[]): string[] {
 }
 
 /**
+ * What one transaction says about who first funded `wallet`, or null when the
+ * wallet was empty before and after it. Call it on the wallet's transactions,
+ * oldest first, until it answers.
+ *
+ * A node that has pruned its history lists later transactions as the oldest.
+ * The balance before the transaction gives that away.
+ */
+export function readFunding(
+  tx: {
+    accounts: readonly string[];
+    instructions: readonly unknown[];
+    postBalances: readonly bigint[];
+    preBalances: readonly bigint[];
+  },
+  wallet: string
+): Funding | null {
+  const index = tx.accounts.indexOf(wallet);
+  if ((tx.preBalances[index] ?? 0n) > 0n) {
+    return { reason: "funded before the oldest history", status: "unknown" };
+  }
+  const funder = findFunder(tx.instructions, wallet);
+  if (funder) {
+    return { funder, status: "found" };
+  }
+  return (tx.postBalances[index] ?? 0n) > 0n
+    ? { reason: "first SOL was not a plain transfer", status: "unknown" }
+    : null;
+}
+
+/**
  * The sender of the first SOL to reach `wallet` in these parsed instructions.
  * Takes `unknown` because RPC nodes parse only the programs they know.
  */
-export function findFunder(
+function findFunder(
   instructions: readonly unknown[],
   wallet: string
 ): string | null {
@@ -231,11 +261,15 @@ function rebuildRounds(events: readonly GameEvent[]): {
           break;
         }
         const player = toAddress(fields.player);
+        // A second chance does not prove a seat. A seated player who used one
+        // also has the hit that busted them, so the head count stays right.
+        if (kind === "burn_second_chance") {
+          current.secondChance.add(player);
+          break;
+        }
         current.players.add(player);
         if (kind === "burn_scry") {
           current.scry.add(player);
-        } else if (kind === "burn_second_chance") {
-          current.secondChance.add(player);
         }
         break;
       }
@@ -456,7 +490,7 @@ export function toMarkdown(
   return `${[
     "# Cheat-pattern report",
     `${meta.from} to ${meta.to} (UTC, inclusive). ${report.rounds} complete rounds, ${wallets.length} wallets, ${flagged.length} flagged.`,
-    "A flag is a lead to look into, not proof of cheating. Good players win more, and scry and second chance are meant to help.",
+    "A flag is a lead to look into, not proof of cheating. Good players win more, scry and second chance are meant to help, and a report on many wallets will flag a few by luck.",
     `${report.incompleteRounds} rounds were left out because the date range cut them off or some of their events are missing.`,
     ...meta.warnings.map((w) => `**Warning:** ${w}`),
     "## Flagged wallets",

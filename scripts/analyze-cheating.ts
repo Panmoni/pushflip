@@ -26,9 +26,9 @@ import {
   type TransactionLogs,
   analyze,
   extractEvents,
-  findFunder,
   parseDateRange,
   playersIn,
+  readFunding,
   toMarkdown,
 } from "./lib/cheat-analysis.js";
 import { fail, info, ok, retry } from "./lib/script-helpers.js";
@@ -68,6 +68,7 @@ async function fetchTransactions(
 ): Promise<{ transactions: TransactionLogs[]; warnings: string[] }> {
   const wanted: Signature[] = [];
   let undated = 0;
+  let oldestSeen = Number.POSITIVE_INFINITY;
   let before: Signature | undefined;
   for (;;) {
     const page = await signaturePage(rpc, address(PUSHFLIP_PROGRAM_ID), before);
@@ -85,10 +86,12 @@ async function fetchTransactions(
       }
     }
     const last = page.at(-1);
-    const pastStart = page.some(
-      (s) => s.blockTime !== null && Number(s.blockTime) < range.from
-    );
-    if (!last || page.length < PAGE_SIZE || pastStart) {
+    for (const { blockTime } of page) {
+      if (blockTime !== null) {
+        oldestSeen = Math.min(oldestSeen, Number(blockTime));
+      }
+    }
+    if (!last || page.length < PAGE_SIZE || oldestSeen < range.from) {
       break;
     }
     before = last.signature;
@@ -133,6 +136,13 @@ async function fetchTransactions(
   }
 
   const warnings: string[] = [];
+  if (oldestSeen >= range.from) {
+    warnings.push(
+      oldestSeen === Number.POSITIVE_INFINITY
+        ? "The node returned no history for the program."
+        : `The node's history starts on ${new Date(oldestSeen * 1000).toISOString().slice(0, 10)}. If the program was in use before that, the node has pruned it.`
+    );
+  }
   if (undated > 0) {
     warnings.push(`${undated} transactions have no block time and were skipped.`);
   }
@@ -180,18 +190,23 @@ async function findFirstFunder(rpc: Rpc, wallet: Address): Promise<Funding> {
       // A later transfer might not be the first, so do not guess.
       return { reason: "oldest transactions unavailable", status: "unknown" };
     }
-    const funder = findFunder(
-      [
-        ...tx.transaction.message.instructions,
-        ...(tx.meta?.innerInstructions ?? []).flatMap((i) => i.instructions),
-      ],
+    const funding = readFunding(
+      {
+        accounts: tx.transaction.message.accountKeys.map((k) => k.pubkey),
+        instructions: [
+          ...tx.transaction.message.instructions,
+          ...(tx.meta?.innerInstructions ?? []).flatMap((i) => i.instructions),
+        ],
+        postBalances: tx.meta?.postBalances ?? [],
+        preBalances: tx.meta?.preBalances ?? [],
+      },
       wallet
     );
-    if (funder) {
-      return { funder, status: "found" };
+    if (funding) {
+      return funding;
     }
   }
-  return { reason: "no incoming SOL transfer found", status: "unknown" };
+  return { reason: "no incoming SOL found", status: "unknown" };
 }
 
 async function main(): Promise<void> {

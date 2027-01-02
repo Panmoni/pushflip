@@ -11,8 +11,8 @@ import {
   analyze,
   chanceOfAtLeast,
   extractEvents,
-  findFunder,
   parseDateRange,
+  readFunding,
   toMarkdown,
 } from "./cheat-analysis.js";
 
@@ -196,32 +196,44 @@ describe("first funder", () => {
     assert.deepEqual(walletIn(playRound(1, ALICE), ALICE).flags, []);
   });
 
+  const wallet = base58(ALICE);
+  const source = base58(BOB);
+  const system = (info: object) => ({ parsed: { info }, program: "system" });
+  const transfer = system({ destination: wallet, lamports: 5n, source });
+  /** A transaction that takes the wallet's balance from `pre` to `post`. */
+  const read = (pre: bigint, post: bigint, instructions: unknown[]) =>
+    readFunding(
+      {
+        accounts: [source, wallet],
+        instructions,
+        postBalances: [50n, post],
+        preBalances: [99n, pre],
+      },
+      wallet
+    );
+
   it("finds the sender of a transfer or an account creation", () => {
-    const wallet = base58(ALICE);
-    const source = base58(BOB);
-    const system = (info: object) => ({ parsed: { info }, program: "system" });
     const other = { data: "", programId: OTHER_PROGRAM };
-    assert.equal(
-      findFunder(
-        [other, system({ destination: wallet, lamports: 5n, source })],
-        wallet
-      ),
-      source
+    const found = { funder: source, status: "found" };
+    assert.deepEqual(read(0n, 5n, [other, transfer]), found);
+    assert.deepEqual(
+      read(0n, 5n, [system({ lamports: 5n, newAccount: wallet, source })]),
+      found
     );
-    assert.equal(
-      findFunder([system({ lamports: 5n, newAccount: wallet, source })], wallet),
-      source
-    );
-    assert.equal(
-      findFunder(
-        [
-          system({ destination: source, lamports: 5n, source: wallet }),
-          system({ destination: wallet, lamports: 0n, source }),
-        ],
-        wallet
-      ),
-      null
-    );
+  });
+
+  it("does not name a later top-up as the first funder", () => {
+    assert.equal(read(7n, 12n, [transfer])?.status, "unknown");
+  });
+
+  it("does not guess when the first SOL was not a plain transfer", () => {
+    assert.equal(read(0n, 5n, [])?.status, "unknown");
+  });
+
+  it("keeps looking past a transaction that brought no SOL", () => {
+    const outgoing = system({ destination: source, lamports: 5n, source: wallet });
+    const empty = system({ destination: wallet, lamports: 0n, source });
+    assert.equal(read(0n, 0n, [outgoing, empty]), null);
   });
 });
 
@@ -302,6 +314,14 @@ describe("reading the history", () => {
     const result = report([...noStart, ...missingStay, ...noEnd]);
     assert.equal(result.rounds, 0);
     assert.equal(result.incompleteRounds, 3);
+  });
+
+  it("keeps a round when a wallet without a seat logs a second chance", () => {
+    const txs = playRound(1, ALICE, [
+      `burn_second_chance:player=${CAROL}|game_id=1`,
+    ]);
+    assert.equal(walletIn(txs, ALICE).overall.rounds, 1);
+    assert.equal(walletIn(txs, CAROL).overall.rounds, 0);
   });
 
   it("counts a player who leaves mid-round", () => {

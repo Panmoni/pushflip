@@ -23,7 +23,7 @@
 # reads (pnpm prefers pnpm-workspace.yaml when both exist, so local
 # pnpm dev is unaffected by the field).
 
-FROM node:20-slim AS base
+FROM node:26-slim AS base
 WORKDIR /app
 
 # Install workspace deps. Copy the workspace package.json files first
